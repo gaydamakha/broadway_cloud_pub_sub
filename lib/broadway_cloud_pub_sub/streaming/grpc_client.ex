@@ -57,7 +57,7 @@ defmodule BroadwayCloudPubSub.Streaming.GrpcClient do
   end
 
   def connect(config) do
-    with {:ok, token} <- fetch_token(config) do
+    with {:ok, token} <- safe_fetch_token(config) do
       open_channel(config, token)
     end
   rescue
@@ -171,6 +171,8 @@ defmodule BroadwayCloudPubSub.Streaming.GrpcClient do
     end
   end
 
+  # `Goth.fetch/1` is a GenServer call: it exits when the token server does not
+  # answer in time or is not running. An error lets the caller retry with backoff.
   defp safe_fetch_token(config) do
     case fetch_token(config) do
       {:ok, _} = ok -> ok
@@ -179,6 +181,8 @@ defmodule BroadwayCloudPubSub.Streaming.GrpcClient do
     end
   rescue
     e -> {:error, {:token_fetch_failed, Exception.message(e)}}
+  catch
+    :exit, reason -> {:error, {:token_fetch_failed, Exception.format_exit(reason)}}
   end
 
   # A failed RPC is returned, not raised, so the span ends with `:stop`.

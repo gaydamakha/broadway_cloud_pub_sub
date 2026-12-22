@@ -215,7 +215,28 @@ defmodule BroadwayCloudPubSub.Streaming.GrpcClientTest do
 
       refute_received {:request_headers, _}
     end
+
+    test "a token fetch that exits is returned and the RPC is not sent", %{config: config} do
+      config = %{config | token_generator: {__MODULE__, :exiting_token, []}}
+      channel = open_header_channel(config, %{auth: :per_call})
+
+      assert {:error, {:token_fetch_failed, _}} =
+               GrpcClient.acknowledge(channel, %AcknowledgeRequest{ack_ids: ["a"]}, config)
+
+      refute_received {:request_headers, _}
+    end
+  end
+
+  describe "connect/1" do
+    test "returns an error when the token fetch exits", %{config: config} do
+      config = %{config | token_generator: {__MODULE__, :exiting_token, []}}
+
+      assert {:error, {:token_fetch_failed, _}} = GrpcClient.connect(config)
+    end
   end
 
   def failing_token, do: {:error, :no_token}
+
+  # Exits like `Goth.fetch/1` when its server does not answer in time.
+  def exiting_token, do: exit({:timeout, {GenServer, :call, [:token_server, :fetch, 5_000]}})
 end

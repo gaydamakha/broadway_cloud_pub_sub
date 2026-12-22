@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a long-lived channel no longer fails with `UNAUTHENTICATED` after the token
   expires.
 
+- A token fetch that exits, for example when `Goth.fetch/1` times out, no longer
+  crashes the streaming producer. It is now returned as an error, so the
+  connection is retried with backoff and the ack ids are kept.
+
 - Fix the streaming producer's StreamManager crashing with an
   `ArithmeticError` when an ack, nack or lease extension arrived after a
   graceful drain had timed out. A drain now also completes when the last
